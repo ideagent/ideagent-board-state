@@ -1,0 +1,3 @@
+# Runtime dependencies: none (stdlib only — sqlite3, json, uuid, dataclasses, enum, pathlib, threading, contextlib, typing).
+# Test dependencies:
+pytest
