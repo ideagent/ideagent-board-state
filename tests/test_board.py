@@ -40,9 +40,10 @@ def test_read_scopes():
     orch.decide("use tenacity", "already a dependency")
     types = {e.type for e in coder.query()}
     assert "decision" in types and "risk" in types
-    assert "tool_call" not in types
     orch.tool_call("pytest", {}, "ok", kind="check", ok=True)
-    assert all(e.type != "tool_call" for e in coder.query())
+    assert any(e.type == "tool_call" for e in coder.query())      # every role reads all
+    narrow = s.agent("c2", "coder", read_types=["decision"])       # opt-in restriction
+    assert {e.type for e in narrow.query()} == {"decision"}
     assert any(e.type == "tool_call" for e in orch.query())
 
 
@@ -113,3 +114,18 @@ def test_briefing_is_scoped_and_bounded():
     text = s.agent("coder1", "coder").briefing()
     assert "USER REQUEST (verbatim): add retry" in text and "step one" in text
     assert len(s.agent("o").briefing(max_chars=60)) <= 60
+
+
+def test_tool_query_latest_and_all_file_changes():
+    from ideagent_board_state import BoardTools
+    s = new()
+    c = s.agent("c1", "coder")
+    for i in range(30):
+        c.note(f"n{i}")
+        c.file_changed(f"f{i}.py")
+    t = BoardTools(c)
+    out = t.query()
+    assert [e["payload"]["text"] for e in out if e["type"] == "discovery_note"] == ["n29"]
+    assert sum(e["type"] == "file_changed" for e in out) == 30
+    assert len(t.query("file_changed")) == 30
+    assert len(t.query("discovery_note", limit=5)) == 5

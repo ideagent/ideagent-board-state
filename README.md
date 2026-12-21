@@ -127,13 +127,17 @@ def review_router(s: GraphState) -> str:
 
 ## Roles and scopes
 
-`DEFAULT_READ_SCOPES` maps role -> readable event types (orchestrator sees all; coder and
-reviewer additionally see `handoff` and `assignment` events). Unknown roles get full
-read; pass `read_types=[...]` to `state.agent(...)` to override.
+Every role reads the whole board — including handoffs — so any agent can resume from what
+any other agent left behind. Pass `read_types=[...]` to `state.agent(...)` to narrow one agent.
+LLM agents can write notes, decisions, risks, file changes, **handoffs**, tool calls, messages,
+plan items and findings (via `BoardTools`: `board_post`, `board_add_plan_item`, `board_set_item`,
+`board_add_finding`, `board_resolve_finding`). Phase changes, user confirmation, assignment and
+delivery are code-only, so no agent can skip the human gate.
 
 ## Public API (handoff features)
 
-- `AgentView.handoff(done, remaining="", open_questions="") -> Event` — `EventType.HANDOFF`, LLM-postable via `BoardTools.post("handoff", {...})`.
+- `AgentView.handoff(done, remaining="", open_questions="") -> Event` — `EventType.HANDOFF`, readable by every role (`view.query(["handoff"])`, latest ones in `briefing()`) and LLM-postable by every role via `BoardTools.post("handoff", {...})`.
+- `BoardTools.query(type=None, limit=20, since_id=0)` — no args: latest event per agent and type plus every file change; with a type: that type's newest events; with `since_id`: everything after that id.
 - `AgentView.briefing(max_chars=4000) -> str` — sections ordered assignment → latest handoffs → latest-round findings → resolved findings → open findings → files changed → plan → decisions; trimmed least-relevant-first under `max_chars`.
 - `Board.assign(task_id, item_id, agent, *, assigned_by="orchestrator") -> PlanItem`; `Board.assignments(task_id, agent=None)`.
 - `Board.find_task(*, thread_id=...)` / `Board.list_tasks(..., thread_id=...)`.
@@ -156,6 +160,5 @@ Dev/test: `pip install -e "/Users/sandro/PycharmProjects/ideagent-board-state[de
 
 ## Planned (not in this release)
 
-Write limits per role, typed finding/item tools for LLMs, a second confirmation step,
-more finding categories, a `deferred` finding status, per-agent token budgets for
-briefings, and a CLI to tail a task.
+Write limits per role, a second confirmation step, more finding categories, a `deferred`
+finding status, per-agent token budgets for briefings, and a CLI to tail a task.

@@ -11,16 +11,8 @@ from .models import (
 from .store import Board
 
 # Which event types each role may READ. None = everything.
-# Override per instance: AgentView(..., read_types=[...]).
-DEFAULT_READ_SCOPES: dict[str, set[E] | None] = {
-    "orchestrator": None,
-    "discovery": {E.INTENT, E.DISCOVERY_NOTE, E.DECISION, E.HANDOFF},
-    "coder": {E.INTENT, E.PLAN_ITEM, E.PLAN_ITEM_STATUS, E.DECISION, E.RISK,
-              E.FILE_CHANGED, E.FINDING, E.FINDING_STATUS, E.DISCOVERY_NOTE,
-              E.HANDOFF, E.ASSIGNMENT},
-    "reviewer": {E.INTENT, E.PLAN_ITEM, E.DECISION, E.FILE_CHANGED,
-                 E.FINDING, E.FINDING_STATUS, E.HANDOFF, E.ASSIGNMENT},
-}
+# Every role reads the whole board; narrow one agent with read_types=[...].
+DEFAULT_READ_SCOPES: dict[str, set[E] | None] = {}
 
 
 @dataclass

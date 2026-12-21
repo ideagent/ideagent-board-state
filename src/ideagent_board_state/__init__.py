@@ -14,4 +14,4 @@ __all__ = [
     "Phase", "PlanItem", "Severity", "Task", "TaskState", "TRANSITIONS", "WorkingState",
     "get_board",
 ]
-__version__ = "0.2.1"
+__version__ = "0.3.0"

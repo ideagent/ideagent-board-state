@@ -86,6 +86,31 @@ def test_handoff_event_and_whitelist():
     assert "handoff" in tools.schemas[2]["input_schema"]["properties"]["type"]["enum"]
 
 
+def test_every_agent_can_read_and_write_the_handover():
+    """Any role — not just orchestrator/coder/reviewer — reads handoffs in query()
+    and briefing(), and writes them via AgentView.handoff() / BoardTools.post()."""
+    s = new()
+    s.agent("orch", "orchestrator").handoff(done=["planned"], remaining=["build"])
+    for name, role in (("d1", "discovery"), ("r1", "reviewer"), ("c1", "coder"),
+                       ("weird-role", "weird-role")):
+        view = s.agent(name, role)
+        # read: query() and briefing() both surface the handoff
+        hs = view.query([EventType.HANDOFF])
+        assert any(e.agent == "orch" and e.type == "handoff" for e in hs)
+        # write: typed shortcut and the LLM tool both work for this role
+        ev = view.handoff(done=[f"done by {name}"])
+        assert ev.type == EventType.HANDOFF.value and ev.agent == name
+        out = BoardTools(view).post("handoff", {"done": [f"tool {name}"],
+                                                "remaining": [], "open_questions": []})
+        assert out["type"] == "handoff"
+        # read back in the briefing (latest 3 handoffs, newest first)
+        b = view.briefing()
+        assert "LATEST HANDOFFS:" in b and f"HANDOFF from {name}" in b
+    done = [e.payload["done"][0] for e in s.board.latest_handoffs(s.task_id, limit=10)]
+    assert done == ["tool weird-role", "done by weird-role", "tool c1", "done by c1",
+                    "tool r1", "done by r1", "tool d1", "done by d1", "planned"]
+
+
 # -- 3. assignment ----------------------------------------------------------
 def test_assign_records_event_and_shows_in_briefing():
     s = new()
