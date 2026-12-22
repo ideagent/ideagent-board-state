@@ -4,7 +4,7 @@ from .models import (
     Phase, PlanItem, Severity, Task, WorkingState,
 )
 from .state import TRANSITIONS, InvalidTransition, TaskState
-from .store import Board, get_board
+from .store import Board, close_board, get_board
 from .tools import BoardTools
 from .views import DEFAULT_READ_SCOPES, AgentView
 
@@ -12,6 +12,6 @@ __all__ = [
     "AgentView", "Board", "BoardTools", "DEFAULT_READ_SCOPES", "Event", "EventType",
     "Finding", "FindingCategory", "FindingStatus", "InvalidTransition", "ItemStatus",
     "Phase", "PlanItem", "Severity", "Task", "TaskState", "TRANSITIONS", "WorkingState",
-    "get_board",
+    "close_board", "get_board",
 ]
-__version__ = "0.3.0"
+__version__ = "0.3.1"

@@ -112,7 +112,8 @@ def test_briefing_is_scoped_and_bounded():
     s = new()
     s.board.add_plan_item(s.task_id, agent="orch", title="step one")
     text = s.agent("coder1", "coder").briefing()
-    assert "USER REQUEST (verbatim): add retry" in text and "step one" in text
+    assert "USER REQUEST" not in text and "step one" in text
+    assert "USER REQUEST (verbatim): add retry" in s.agent("orchestrator").briefing()
     assert len(s.agent("o").briefing(max_chars=60)) <= 60
 
 
@@ -129,3 +130,21 @@ def test_tool_query_latest_and_all_file_changes():
     assert sum(e["type"] == "file_changed" for e in out) == 30
     assert len(t.query("file_changed")) == 30
     assert len(t.query("discovery_note", limit=5)) == 5
+
+
+def test_briefing_shares_discovery_notes():
+    s = new()
+    s.agent("discovery").note("sync.py owns the client")
+    assert "sync.py owns the client" in s.agent("coder-1", "coder").briefing()
+    s.agent("discovery").note("z" * 9000)
+    text = s.agent("coder-1", "coder").briefing()
+    assert "DISCOVERY:" in text and len(text) <= 4000
+
+
+def test_close_board_uncaches_and_reopens(tmp_path):
+    from ideagent_board_state import close_board, get_board
+    path = str(tmp_path / "t_board.db")
+    s = TaskState.create("x", path)
+    old = get_board(path)
+    assert s.close() is True and close_board(path) is False
+    assert get_board(path) is not old and s.user_prompt == "x"

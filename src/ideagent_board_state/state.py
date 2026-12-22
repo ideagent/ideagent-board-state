@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .models import Phase, Task
-from .store import Board, get_board
+from .store import Board, close_board, get_board
 from .views import AgentView
 
 TRANSITIONS: dict[Phase, set[Phase]] = {
@@ -77,6 +77,10 @@ class TaskState:
                        if tr else None)
         return cls(d["task_id"], d.get("db_path", ":memory:"),
                    d.get("max_review_rounds", 3), transitions)
+
+    def close(self) -> bool:
+        """Close this task's database connection (see close_board)."""
+        return close_board(self.db_path)
 
     # -- access -----------------------------------------------------------
     @property

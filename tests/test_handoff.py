@@ -59,7 +59,7 @@ def test_briefing_respects_max_chars_and_trims_oldest_first():
     assert len(tiny) <= 300 + len("\n...[truncated]")
     # header (most relevant) survives, later sections are dropped first
     assert tiny.startswith("TASK ")
-    assert "USER REQUEST" in tiny
+    assert "USER REQUEST" not in tiny
     assert "PLAN:" not in tiny or len(tiny) < 400
 
 

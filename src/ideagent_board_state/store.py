@@ -558,6 +558,18 @@ _REGISTRY: dict[str, Board] = {}
 _REGISTRY_LOCK = threading.Lock()
 
 
+def close_board(path: str | Path) -> bool:
+    """Close the cached board for `path` and forget it, so the next get_board()
+    opens a new connection. Returns False if it was not open. AgentViews created
+    before the call must not be used afterwards."""
+    with _REGISTRY_LOCK:
+        board = _REGISTRY.pop(str(path), None)
+    if board is None:
+        return False
+    board.close()
+    return True
+
+
 def get_board(path: str | Path = ":memory:") -> Board:
     key = str(path)
     with _REGISTRY_LOCK:

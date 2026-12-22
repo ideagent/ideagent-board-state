@@ -112,6 +112,9 @@ class AgentView:
         head of the briefing always survives the max_chars limit. Each finding is
         rendered in full only once, in the most relevant section it belongs to
         (assignment > latest round > resolved > open).
+
+        The verbatim user prompt is shown only to the orchestrator role; other
+        agents get their instruction from the orchestrator's task message.
         """
         t = self.board.get_task(self.task_id)
         allowed = self._allowed()
@@ -125,10 +128,10 @@ class AgentView:
             return (f"{prefix}#{f.id} [{f.status}/{f.category}/{f.severity}] "
                     f"{loc} {f.description} (by {f.agent})")
 
-        sections.append(("HEADER", [
-            f"TASK {t.id} | phase={t.phase} | review_round={t.review_round}",
-            f"USER REQUEST (verbatim): {t.user_prompt}",
-        ]))
+        header = [f"TASK {t.id} | phase={t.phase} | review_round={t.review_round}"]
+        if self.role == "orchestrator":
+            header.append(f"USER REQUEST (verbatim): {t.user_prompt}")
+        sections.append(("HEADER", header))
 
         # YOUR ASSIGNMENT — items assigned to this agent, with linked findings
         if allowed is None or E.ASSIGNMENT in allowed or E.PLAN_ITEM in allowed:
@@ -156,6 +159,22 @@ class AgentView:
                 for e in hs:
                     lines += self._fmt_handoff(e)
                 sections.append(("HANDOFFS", lines))
+
+        # Discovery notes, so later agents don't explore again. The newest ones
+        # win the budget (half of max_chars); shown oldest first.
+        if allowed is None or E.DISCOVERY_NOTE in allowed:
+            budget, picked = max_chars // 2, []
+            for e in self.query([E.DISCOVERY_NOTE], limit=50, newest_first=True):
+                text = e.payload.get("text") or e.payload
+                line = f"  - {e.agent}: {text}"
+                if len(line) > budget:
+                    if not picked:
+                        picked.append(line[:budget])
+                    break
+                picked.append(line)
+                budget -= len(line) + 1
+            if picked:
+                sections.append(("DISCOVERY", ["DISCOVERY:"] + picked[::-1]))
 
         if allowed is None or E.FINDING in allowed:
             all_f = self.board.list_findings(self.task_id)

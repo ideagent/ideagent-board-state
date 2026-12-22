@@ -104,6 +104,26 @@ The phase graph is pluggable: pass `transitions={Phase.INTENT: {Phase.DONE}, ...
 `advance()` entirely and use the board as a plain scratch board. `to_dict()`/`from_dict()`
 round-trip a custom graph.
 
+## End-to-end pipeline (tested)
+
+`tests/test_pipeline.py` walks the full flow and prints the database contents after every
+step — run it with `pytest tests/test_pipeline.py -s` to watch each handoff land in SQLite:
+
+1. **user prompt → orchestrator**: `TaskState.create(...)` stores the verbatim prompt
+   (immutable in SQL); only the `orchestrator` role sees it in `briefing()`.
+2. **orchestrator → discovery**: a plan item is created and `assign()`ed, recorded as
+   `plan_item` + `assignment` events; the discovery agent's briefing shows its assignment
+   but not the raw user prompt.
+3. **discovery → report**: discovery posts `discovery_note`s and ends with a `handoff`
+   event (`done` / `remaining` / `open_questions`) — all append-only rows in `events`.
+4. **orchestrator reads the report from the DB** (`board.latest_handoffs(...)`), not from
+   memory, then records risks and plans.
+5. **orchestrator → coder**: the coder's `briefing()` automatically carries the assignment,
+   the latest handoffs, the discovery notes, findings, files changed and the plan.
+6. **coder works and hands off**: `file_changed`, `tool_call` (kind="check"), plan-item
+   status, and a final `handoff`. The task survives a "restart": `TaskState.open()`
+   re-reads everything from the database.
+
 ## LangGraph sketch (untested)
 
 ```python
@@ -138,12 +158,13 @@ delivery are code-only, so no agent can skip the human gate.
 
 - `AgentView.handoff(done, remaining="", open_questions="") -> Event` — `EventType.HANDOFF`, readable by every role (`view.query(["handoff"])`, latest ones in `briefing()`) and LLM-postable by every role via `BoardTools.post("handoff", {...})`.
 - `BoardTools.query(type=None, limit=20, since_id=0)` — no args: latest event per agent and type plus every file change; with a type: that type's newest events; with `since_id`: everything after that id.
-- `AgentView.briefing(max_chars=4000) -> str` — sections ordered assignment → latest handoffs → latest-round findings → resolved findings → open findings → files changed → plan → decisions; trimmed least-relevant-first under `max_chars`.
+- `AgentView.briefing(max_chars=4000) -> str` — the user prompt is shown to the `orchestrator` role only; sections ordered assignment → latest handoffs → discovery notes → latest-round findings → resolved findings → open findings → files changed → plan → decisions; trimmed least-relevant-first under `max_chars`.
 - `Board.assign(task_id, item_id, agent, *, assigned_by="orchestrator") -> PlanItem`; `Board.assignments(task_id, agent=None)`.
 - `Board.find_task(*, thread_id=...)` / `Board.list_tasks(..., thread_id=...)`.
 - `TaskState.resume_summary()` / `Board.resume_data(task_id)`.
 - `TaskState.sync_plan(items)` / `Board.sync_plan(task_id, items)` — idempotent; `pending`/`in_progress`/`completed` → `todo`/`doing`/`done`.
 - `TaskState.save_working_state(...)` / `TaskState.working_state(version=None)` / `Board.get_working_state` / `Board.list_working_state_versions` — versioned snapshots, latest wins.
+- `close_board(path)` / `TaskState.close()` — close and uncache a board, e.g. when switching threads.
 - `TaskState(transitions=...)` — injectable phase graph; `TRANSITIONS` remains the default.
 
 ## Installing from a local path (e.g. in langagent)
@@ -157,6 +178,7 @@ pip install /Users/sandro/PycharmProjects/ideagent-board-state
 ```
 
 Dev/test: `pip install -e "/Users/sandro/PycharmProjects/ideagent-board-state[dev]"` then `pytest`.
+`pytest tests/test_pipeline.py -s` prints the DB after each pipeline step.
 
 ## Planned (not in this release)
 
